@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صوت الراوي</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0a0d;--panel:#15121a;--edge:#2c2534;--ink:#eee8f2;--dim:#a397ad;--acc:#b98cff;--amber:#e8a53a;--ok:#4caf7d;--bad:#e2554a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 30% -10%,#251a35 0,transparent 55%),var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system-ui,sans-serif;padding:20px max(4vw,16px) 40px}
+h1{font:700 clamp(28px,4vw,42px)/1.1 Amiri,serif;margin:0 0 4px;color:var(--acc)}
+.sub{color:var(--dim);margin:0 0 20px;max-width:70ch}
+.wrap{max-width:1240px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;margin-bottom:18px}
+.card h2{font-size:18px;margin:0 0 12px;color:var(--acc)}
+.drop{display:block;border:2px dashed var(--edge);border-radius:12px;padding:26px;text-align:center;cursor:pointer;color:var(--dim)}
+.drop.over{border-color:var(--acc);color:var(--ink)}
+.drop b{color:var(--ink);font-size:18px;display:block;margin-bottom:4px}
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.presets button{text-align:right;padding:12px 14px;line-height:1.35}
+.presets button small{display:block;font-weight:400;color:var(--dim);font-size:13px;margin-top:2px}
+.presets button.act{background:#3a2a55;box-shadow:0 0 0 2px var(--acc)}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:#272030;color:var(--ink);min-height:44px}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}
+.go{background:var(--acc);color:#160d22;font-size:18px;padding:12px 26px}
+.fx{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+@media(min-width:900px){.fx{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fx div{background:#0f0d13;border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+.fx b{display:flex;justify-content:space-between;font-size:14px}
+.fx b span{color:var(--acc);font-variant-numeric:tabular-nums;direction:ltr}
+.fx small{color:var(--dim);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--acc);direction:ltr}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wave{position:relative;height:110px;background:#0f0d13;border:1px solid var(--edge);border-radius:10px;margin:8px 0 6px;overflow:hidden}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%}
+.wave span{position:absolute;top:6px;right:10px;font-size:13px;color:var(--dim);z-index:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:10px}
+.stats div{background:#0f0d13;border:1px solid var(--edge);border-radius:10px;padding:8px 12px}
+.stats small{color:var(--dim);display:block;font-size:13px}
+.stats b{font-size:20px;font-variant-numeric:tabular-nums;direction:ltr;display:inline-block}
+.msg{color:var(--dim);font-size:14px}
+.err{color:var(--bad)}
+a.dl{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;border-radius:10px;background:var(--ok);color:#06140c;font-weight:700;text-decoration:none}
+a.dl[hidden]{display:none}
+progress{width:200px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>صوت الراوي 🎧</h1>
+<p class="sub">حط التسجيل ديالك، اختار نوع الصوت، وخذ ملف نقي، عميق ومضبوط بحال الراوي المحترف. كلشي كيتعالج فالحاسوب ديالك، ما كيتصيفط لحتى بلاصة.</p>
+
+<div class="card">
+ <h2>1. التسجيل</h2>
+ <label class="drop" id="drop"><b>اسحب الملف هنا ولا اضغط باش تختارو</b>WAV · MP3 · M4A · WEBM (من الاستوديو ولا من التيليفون)
+  <input type="file" id="file" accept="audio/*,video/*" hidden></label>
+ <p class="msg" id="fileMsg"></p>
+</div>
+
+<div class="card">
+ <h2>2. نوع الصوت</h2>
+ <div class="presets" id="presets"></div>
+ <div class="fx" id="fx"></div>
+</div>
+
+<div class="card">
+ <h2>3. المعالجة والمقارنة</h2>
+ <div class="row">
+  <button class="go" id="go" disabled>عالج الصوت</button>
+  <progress id="prog" max="1" value="0" hidden></progress>
+  <span class="msg" id="status"></span>
+ </div>
+ <div class="wave"><span>قبل</span><canvas id="wBefore"></canvas></div>
+ <div class="wave"><span>من بعد</span><canvas id="wAfter"></canvas></div>
+ <div class="row">
+  <button id="pBefore" disabled>▶ اسمع قبل</button>
+  <button id="pAfter" disabled>▶ اسمع من بعد</button>
+  <button id="stop" disabled>■ وقف</button>
+  <a class="dl" id="dl" hidden>⬇ حمّل WAV</a>
+ </div>
+ <div class="stats" id="stats"></div>
+</div>
+<p class="msg">نصيحة: سجّل نقي بلا صدى فالاستوديو (إعداد "عادي")، ومن بعد زيد الجو هنا. التعميق بزاف (أكثر من −5) كيخلي الصوت مصنوع.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CTRL=[
+ ["pitch","التعميق (نغمات)",-8,4,.5,"سالب = صوت أغلظ"],
+ ["gate","تنقية الضجيج",0,100,1,"كيسكّت الصوت بين الجمل"],
+ ["warmth","الدفء (bass)",0,10,.5,"dB"],
+ ["presence","الوضوح",0,8,.5,"dB حول 3kHz"],
+ ["deess","تخفيف السين",0,10,.5,"dB فوق 6kHz"],
+ ["comp","الضغط (compression)",0,100,1,"صوت متساوي"],
+ ["reverb","الصدى",0,100,1,"غرفة"],
+ ["whisper","الهمس",0,100,1,"نفَس فوق الصوت"]];
+const PRE={
+ "راوي احترافي":{d:"نقي، دافئ وواضح",v:{pitch:0,gate:40,warmth:4,presence:3,deess:4,comp:60,reverb:8,whisper:0}},
+ "راوي الرعب":{d:"عميق، دافئ وفيه صدى خفيف",v:{pitch:-2,gate:45,warmth:6,presence:2,deess:5,comp:70,reverb:22,whisper:0}},
+ "الصوت المجهول":{d:"غليظ، ما كيتعرفش شكون",v:{pitch:-5,gate:50,warmth:7,presence:1,deess:6,comp:75,reverb:15,whisper:0}},
+ "همس الليل":{d:"قريب، فيه نفَس",v:{pitch:-1,gate:30,warmth:3,presence:4,deess:3,comp:55,reverb:30,whisper:45}}};
+const st={};let cur="راوي الرعب",src=null,out=null,player=null,url=null;
+const fx=$('fx');
+fx.innerHTML=CTRL.map(([k,n,a,b,s,h])=>`<div><b>${n}<span id="v_${k}"></span></b><input type="range" id="${k}" min="${a}" max="${b}" step="${s}"><small>${h}</small></div>`).join('');
+CTRL.forEach(([k])=>$(k).addEventListener('input',()=>{st[k]=+$(k).value;show();mark(null)}));
+const pr=$('presets');
+for(const[k,p]of Object.entries(PRE)){const b=document.createElement('button');b.innerHTML=`${k}<small>${p.d}</small>`;b.dataset.k=k;b.onclick=()=>usePreset(k);pr.appendChild(b)}
+function usePreset(k){Object.assign(st,PRE[k].v);CTRL.forEach(([c])=>$(c).value=st[c]);show();mark(k)}
+function mark(k){[...pr.children].forEach(b=>b.classList.toggle('act',b.dataset.k===k))}
+function show(){CTRL.forEach(([k])=>$('v_'+k).textContent=(k==='pitch'&&st[k]>0?'+':'')+st[k])}
+usePreset(cur);
+
+const drop=$('drop');
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,()=>drop.classList.remove('over')));
+drop.addEventListener('drop',ev=>{ev.preventDefault();ev.dataTransfer.files[0]&&load(ev.dataTransfer.files[0])});
+$('file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+let AC;
+async function load(f){
+ $('fileMsg').className='msg';$('fileMsg').textContent='كنقرا '+f.name+' …';
+ try{AC=AC||new AudioContext();const ab=await AC.decodeAudioData(await f.arrayBuffer());
+  const n=ab.length,m=new Float32Array(n);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<n;i++)m[i]+=d[i]/ab.numberOfChannels}
+  src={data:m,sr:ab.sampleRate,name:f.name.replace(/\.[^.]+$/,'')};out=null;
+  $('fileMsg').textContent=f.name+' · '+fmt(n/ab.sampleRate);$('go').disabled=false;$('pBefore').disabled=false;$('pAfter').disabled=true;$('dl').hidden=true;
+  draw('wBefore',m);draw('wAfter',null);stats();
+ }catch(e){$('fileMsg').className='msg err';$('fileMsg').textContent='ما قدرتش نقرا هاد الملف. جرب WAV ولا MP3.'}
+}
+function fmt(s){s=Math.round(s);return (s/60|0)+':'+String(s%60).padStart(2,'0')}
+function draw(id,d){const c=$(id),W=c.clientWidth,H=c.clientHeight,r=devicePixelRatio||1;c.width=W*r;c.height=H*r;const g=c.getContext('2d');g.scale(r,r);g.clearRect(0,0,W,H);if(!d)return;
+ g.fillStyle=getComputedStyle(document.body).getPropertyValue(id==='wAfter'?'--acc':'--dim');const step=d.length/W;
+ for(let x=0;x<W;x++){let mx=0;const a=Math.floor(x*step),b=Math.floor((x+1)*step);for(let i=a;i<b;i+=4)mx=Math.max(mx,Math.abs(d[i]));const h=Math.max(1,mx*H*.95);g.fillRect(W-x-1,(H-h)/2,1,h)}}
+const ticks=()=>new Promise(r=>setTimeout(r,0));
+
+/* pitch shift: WSOLA time-stretch by r, then resample by 1/r */
+async function pitchShift(x,semi,prog){
+ if(!semi)return x;const r=2**(semi/12),N=1024,Ha=256,Hs=Math.round(Ha*r),tol=192,ov=N-Hs;
+ const outLen=Math.ceil(x.length*r)+N,y=new Float32Array(outLen),wsum=new Float32Array(outLen),w=new Float32Array(N);
+ for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+ let prev=0,frames=Math.floor((x.length-N-tol)/Ha);
+ for(let f=0;f<frames;f++){
+  let pos=f*Ha;
+  if(f>0){const nat=prev+Hs;let best=0,bv=-1e9;const L=Math.min(256,Math.max(64,ov));
+   for(let k=-tol;k<=tol;k+=4){const p=pos+k;if(p<0||p+L>=x.length)continue;let s=0;for(let i=0;i<L;i+=2)s+=x[p+i]*x[nat+i];if(s>bv){bv=s;best=k}}
+   pos+=best}
+  const o=f*Hs;for(let i=0;i<N&&pos+i<x.length;i++){y[o+i]+=x[pos+i]*w[i];wsum[o+i]+=w[i]}
+  prev=pos;if(f%400===0){prog(.05+.45*f/frames);await ticks()}}
+ for(let i=0;i<outLen;i++)if(wsum[i]>1e-3)y[i]/=wsum[i];
+ const res=new Float32Array(x.length);for(let i=0;i<res.length;i++){const p=i*r,j=p|0,t=p-j;res[i]=(y[j]||0)*(1-t)+(y[j+1]||0)*t}
+ return res;
+}
+function gate(x,sr,amt){
+ if(!amt)return x;const y=new Float32Array(x.length);let env=0;const att=Math.exp(-1/(sr*.005)),rel=Math.exp(-1/(sr*.12));
+ let peak=0;for(const v of x)peak=Math.max(peak,Math.abs(v));const thr=peak*(.005+.06*amt/100),floor=1-.9*amt/100;let g=1;
+ const ga=Math.exp(-1/(sr*.003)),gr=Math.exp(-1/(sr*.08));
+ for(let i=0;i<x.length;i++){const a=Math.abs(x[i]);env=a>env?att*env+(1-att)*a:rel*env+(1-rel)*a;const tg=env>thr?1:floor;g=tg>g?ga*g+(1-ga)*tg:gr*g+(1-gr)*tg;y[i]=x[i]*g}
+ return y;
+}
+function impulse(ctx,sec){const b=ctx.createBuffer(2,ctx.sampleRate*sec,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3.2}return b}
+async function chain(x,sr){
+ const ctx=new OfflineAudioContext(2,x.length+sr*2,sr),buf=ctx.createBuffer(1,x.length,sr);buf.copyToChannel(x,0);
+ const s=ctx.createBufferSource();s.buffer=buf;
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=75;
+ const mud=ctx.createBiquadFilter();mud.type='peaking';mud.frequency.value=350;mud.Q.value=1;mud.gain.value=-2;
+ const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=180;lo.gain.value=st.warmth;
+ const pres=ctx.createBiquadFilter();pres.type='peaking';pres.frequency.value=3000;pres.Q.value=.8;pres.gain.value=st.presence;
+ const de=ctx.createBiquadFilter();de.type='highshelf';de.frequency.value=6500;de.gain.value=-st.deess;
+ const c=ctx.createDynamicsCompressor();const k=st.comp/100;c.threshold.value=-10-22*k;c.ratio.value=1+5*k;c.knee.value=8;c.attack.value=.008;c.release.value=.18;
+ const mk=ctx.createGain();mk.gain.value=1+1.2*k;
+ s.connect(hp);hp.connect(mud);mud.connect(lo);lo.connect(pres);pres.connect(de);de.connect(c);c.connect(mk);
+ const dry=ctx.createGain();mk.connect(dry);dry.connect(ctx.destination);
+ if(st.reverb){const cv=ctx.createConvolver();cv.buffer=impulse(ctx,2.6);const pd=ctx.createDelay(.1);pd.delayTime.value=.025;const wg=ctx.createGain();wg.gain.value=st.reverb/100*.55;mk.connect(pd);pd.connect(cv);cv.connect(wg);wg.connect(ctx.destination)}
+ if(st.whisper){const nb=ctx.createBuffer(1,x.length,sr),nd=nb.getChannelData(0);let e=0;const rel=Math.exp(-1/(sr*.03));
+  for(let i=0;i<x.length;i++){const a=Math.abs(x[i]);e=a>e?a:rel*e;nd[i]=(Math.random()*2-1)*e}
+  const ns=ctx.createBufferSource();ns.buffer=nb;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2500;bp.Q.value=.6;const ng=ctx.createGain();ng.gain.value=st.whisper/100*.9;ns.connect(bp);bp.connect(ng);ng.connect(c);ns.start()}
+ s.start();const r=await ctx.startRendering();
+ let end=r.length;const L=r.getChannelData(0),R=r.getChannelData(1);while(end>sr&&Math.abs(L[end-1])<1e-4&&Math.abs(R[end-1])<1e-4)end--;
+ return [L.slice(0,end),R.slice(0,end)];
+}
+function loud(ch){let s=0,n=0;for(const d of ch)for(let i=0;i<d.length;i+=2){if(Math.abs(d[i])>.003){s+=d[i]*d[i];n++}}return n?10*Math.log10(s/n):-99}
+function peakDb(ch){let p=0;for(const d of ch)for(const v of d)p=Math.max(p,Math.abs(v));return 20*Math.log10(p||1e-9)}
+function master(ch){
+ const g=10**((-18-loud(ch))/20);for(const d of ch)for(let i=0;i<d.length;i++)d[i]*=g;
+ const ceil=.89;for(const d of ch)for(let i=0;i<d.length;i++){const v=d[i],a=Math.abs(v);if(a>.7)d[i]=Math.sign(v)*(.7+(ceil-.7)*Math.tanh((a-.7)/(ceil-.7)))}
+ return ch;
+}
+$('go').onclick=async()=>{
+ if(!src)return;stopPlay();$('go').disabled=true;$('prog').hidden=false;const p=v=>{$('prog').value=v};
+ try{
+  $('status').textContent='كننقي الضجيج…';p(.02);await ticks();let x=gate(src.data,src.sr,st.gate);
+  $('status').textContent='كنبدل طبقة الصوت…';x=await pitchShift(x,st.pitch,p);
+  $('status').textContent='كنضبط الصوت…';p(.6);await ticks();let ch=await chain(x,src.sr);
+  $('status').textContent='كنضبط العلو…';p(.9);await ticks();ch=master(ch);
+  out={ch,sr:src.sr};p(1);draw('wAfter',ch[0]);stats();
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(wav(ch,src.sr));$('dl').href=url;$('dl').download=src.name+' - '+([...pr.children].find(b=>b.classList.contains('act'))?.dataset.k||'معدل')+'.wav';$('dl').hidden=false;
+  $('pAfter').disabled=false;$('status').textContent='واجد ✓ سمع وقارن، ولا بدل الإعدادات وعاود.';
+ }catch(e){$('status').innerHTML='';$('status').className='msg err';$('status').textContent='وقع مشكل فالمعالجة: '+e.message}
+ $('go').disabled=false;setTimeout(()=>$('prog').hidden=true,600);
+};
+function stats(){
+ const rows=[];if(src)rows.push(['المدة',fmt(src.data.length/src.sr)],['العلو قبل',loud([src.data]).toFixed(1)+' dB']);
+ if(out)rows.push(['العلو من بعد',loud(out.ch).toFixed(1)+' dB'],['أعلى قمة',peakDb(out.ch).toFixed(1)+' dB']);
+ $('stats').innerHTML='';rows.forEach(([a,b])=>{const d=document.createElement('div'),s=document.createElement('small'),v=document.createElement('b');s.textContent=a;v.textContent=b;d.append(s,v);$('stats').appendChild(d)});
+}
+function wav(ch,sr){
+ const n=ch[0].length,c=ch.length,buf=new ArrayBuffer(44+n*c*2),d=new DataView(buf),w=(o,s)=>[...s].forEach((x,i)=>d.setUint8(o+i,x.charCodeAt(0)));
+ w(0,'RIFF');d.setUint32(4,36+n*c*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,c,true);d.setUint32(24,sr,true);d.setUint32(28,sr*c*2,true);d.setUint16(32,c*2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*c*2,true);
+ let o=44;for(let i=0;i<n;i++)for(let k=0;k<c;k++){const v=Math.max(-1,Math.min(1,ch[k][i]));d.setInt16(o,v<0?v*32768:v*32767,true);o+=2}
+ return new Blob([buf],{type:'audio/wav'});
+}
+function play(ch,sr){stopPlay();const b=AC.createBuffer(ch.length,ch[0].length,sr);ch.forEach((d,i)=>b.copyToChannel(d,i));player=AC.createBufferSource();player.buffer=b;player.connect(AC.destination);player.onended=()=>$('stop').disabled=true;AC.resume();player.start();$('stop').disabled=false}
+function stopPlay(){if(player){try{player.stop()}catch(e){}player=null}$('stop').disabled=true}
+$('pBefore').onclick=()=>src&&play([src.data],src.sr);$('pAfter').onclick=()=>out&&play(out.ch,out.sr);$('stop').onclick=stopPlay;
+addEventListener('resize',()=>{src&&draw('wBefore',src.data);out&&draw('wAfter',out.ch[0])});
+}
+</script>
+</body>
+</html>
