@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استوديو حكايات ياسين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0b0a;--panel:#17130f;--edge:#2e261d;--ink:#efe6d8;--dim:#a8998a;--amber:#e8a53a;--red:#d8452f;--blue:#6fa8dc;--green:#4caf7d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 70% -10%,#2a1d10 0,transparent 55%),var(--bg);color:var(--ink);font:16px/1.6 Tajawal,system-ui,sans-serif;padding:20px max(4vw,16px) 40px}
+h1{font:700 clamp(28px,4vw,42px)/1.1 Amiri,serif;margin:0 0 4px;color:var(--amber)}
+.sub{color:var(--dim);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;max-width:1240px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px}
+.card h2{font-size:18px;margin:0 0 12px;color:var(--amber)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+label{color:var(--dim);font-size:14px}
+select,input[type=number],textarea{background:#0f0c09;color:var(--ink);border:1px solid var(--edge);border-radius:8px;font:inherit;padding:8px 10px}
+select{min-width:200px;flex:1}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:#2b231a;color:var(--ink);min-height:44px}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}
+#rec{background:var(--red);color:#fff;font-size:18px;padding:14px 26px;border-radius:40px;display:flex;align-items:center;gap:10px}
+#rec .dot{width:14px;height:14px;border-radius:50%;background:#fff}
+#rec.on{background:#3a1410;box-shadow:0 0 0 3px var(--red)}
+#rec.on .dot{border-radius:3px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.timer{font:700 32px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--ink)}
+.meter{height:14px;background:#0f0c09;border-radius:7px;overflow:hidden;border:1px solid var(--edge);flex:1;direction:ltr}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green) 0 65%,var(--amber) 65% 85%,var(--red) 85%)}
+.fx{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fx div{background:#0f0c09;border:1px solid var(--edge);border-radius:10px;padding:10px}
+.fx b{display:block;font-size:14px;margin-bottom:4px}
+input[type=range]{width:100%;accent-color:var(--amber);direction:ltr}
+.preset{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.preset button{padding:8px 12px;font-size:14px;min-height:38px}
+.preset button.act{background:var(--amber);color:#1a1209}
+#prompter{height:330px;overflow:hidden;position:relative;background:#050403;border-radius:10px;border:1px solid var(--edge)}
+#ptext{position:absolute;inset:0 0 auto;padding:140px 20px 300px;font:700 clamp(22px,2.4vw,30px)/1.8 Tajawal,sans-serif;white-space:pre-wrap;transition:none}
+#prompter::after{content:"";position:absolute;inset:0;background:linear-gradient(#050403 0,transparent 25%,transparent 60%,#050403 100%);pointer-events:none}
+#prompter .line{position:absolute;inset:150px 0 auto;height:2px;background:var(--amber);opacity:.4;z-index:1}
+textarea{width:100%;height:120px;resize:vertical}
+.takes{list-style:none;margin:0;padding:0}
+.takes li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--edge);padding:10px 0}
+.takes audio{flex:1 1 220px;height:36px}
+.takes a{color:var(--amber);font-weight:700}
+.note{color:var(--dim);font-size:14px}
+.warn{background:#2a1410;border:1px solid #5a2a20;color:#ffcbb8;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:none}
+.count{position:fixed;inset:0;display:none;place-items:center;background:#000c;font:700 140px/1 Amiri,serif;color:var(--amber);z-index:9}
+</style>
+</head>
+<body>
+<h1>استوديو حكايات ياسين 🎙️</h1>
+<p class="sub">سجّل الحكاية بصوتك، زيد الصدى والجو ديال الرعب، وحمّل الملف WAV للمونتاج.</p>
+<div class="warn" id="warn"></div>
+
+<div class="grid">
+ <section>
+  <div class="card">
+   <h2>التسجيل</h2>
+   <div class="row">
+    <label for="mic">الميكروفون</label>
+    <select id="mic"><option>اضغط "شغّل الميكروفون" أولاً</option></select>
+    <button id="enable">شغّل الميكروفون</button>
+   </div>
+   <div class="row">
+    <button id="rec" disabled><span class="dot"></span><span id="recTxt">سجّل</span></button>
+    <span class="timer" id="timer">00:00</span>
+    <div class="meter"><i id="lvl"></i></div>
+   </div>
+   <div class="row">
+    <label><input type="checkbox" id="countdown" checked> عدّ 3-2-1 قبل التسجيل</label>
+    <label><input type="checkbox" id="monitor"> اسمع صوتك (بالسماعات فقط)</label>
+   </div>
+   <p class="note">خلي المؤشر فالأخضر والأصفر. إلا وصل للأحمر، بعّد الميكروفون شوية.</p>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+   <h2>الصوت والجو</h2>
+   <div class="preset" id="presets"></div>
+   <div class="fx">
+    <div><b>الصدى (غرفة كبيرة)</b><input type="range" id="reverb" min="0" max="100" value="25"></div>
+    <div><b>الرجعة (echo)</b><input type="range" id="echo" min="0" max="100" value="0"></div>
+    <div><b>دفء الصوت (bass)</b><input type="range" id="bass" min="0" max="12" value="4"></div>
+    <div><b>صوت الراديو القديم</b><input type="range" id="radio" min="0" max="100" value="0"></div>
+    <div><b>شتا</b><input type="range" id="rain" min="0" max="100" value="0"></div>
+    <div><b>ريح</b><input type="range" id="wind" min="0" max="100" value="0"></div>
+    <div><b>همهمة مرعبة (drone)</b><input type="range" id="drone" min="0" max="100" value="0"></div>
+    <div><b>صوت الميكروفون</b><input type="range" id="gain" min="0" max="200" value="100"></div>
+   </div>
+   <p class="note">كلشي كيتسجل مخلوط فنفس الملف. الأصوات ديال الجو كتولد هنا، بلا حقوق.</p>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+   <h2>التسجيلات</h2>
+   <ul class="takes" id="takes"><li class="note">ما كاين حتى تسجيل باقي.</li></ul>
+  </div>
+ </section>
+
+ <section class="card">
+  <h2>شاشة القراءة (Teleprompter)</h2>
+  <div class="row">
+   <select id="story"></select>
+   <button id="play">▶ ابدأ</button>
+   <button id="reset">↺ من الأول</button>
+  </div>
+  <div class="row">
+   <label for="speed">السرعة</label>
+   <input type="range" id="speed" min="10" max="120" value="35" style="flex:1">
+   <label><input type="checkbox" id="sync" checked> يبدا مع التسجيل</label>
+  </div>
+  <div id="prompter"><div class="line"></div><div id="ptext"></div></div>
+  <p class="note" style="margin-top:12px">بدّل النص هنا (أو لصق سكريبت جديد):</p>
+  <textarea id="edit"></textarea>
+ </section>
+</div>
+<div class="count" id="count"></div>
+
+<script>
+{
+const STORIES=[
+["الصفير فالليل","جداتنا كانو كيقولو: الصفير فالليل كيعيّط على اللي ما كتشوفش.\n\nوحد الليلة صفرت فالدرب…\nوسمعت شي حد كيصفر ليا من اللور، نفس اللحن.\n\nدرت…\nما كان حتى واحد.\n\nوداك الصفير؟ ما زال كيتبعني حتى للدار.\nواش كتصفر فالليل؟"],
+["الما السخون","فدارنا كانت قاعدة وحدة: الما السخون ما يتكبش فالقادوس بلا بسم الله.\n\nمرة نسيت.\n\nفالليل سمعت بكا خفيف خارج من الكوزينة…\nجاي من تحت الشبكة.\n\nالصباح لقيت يدي محروقة.\nوأنا ما قربتش للما.\nواش كتقولها ولا كتنساها؟"],
+["المراية فالليل","جدتي كانت كتغطي المراية بإزار قبل ما تنعس. كنت كنضحك عليها.\n\nحتى نهار حيدت الإزار فالليل…\n\nالانعكاس ديالي تعطل ثانية…\nمن بعد ضحك.\n\nدابا كنغطيها كل ليلة.\nوأنت؟ المراية ديالك مغطية؟"],
+["بغلة القبور","فالبادية كيقولو: إلا سمعتي صوت السناسل فالليل، سد الباب وما تشوفش من الشرجم.\n\nهادي بغلة القبور.\n\nولد عمي شاف من الشرجم.\n\nمن ديك الليلة…\nما بقاش كيهضر.\nإلا سمعتيها، شنو غادي دير؟"],
+["عيشة قنديشة","كانت جميلة بزاف. صوتها كيعيط عليا من الواد.\n\nقربت…\nوشفت رجليها.\n\nحوافر ديال معزة.\n\nضحكات وقالت: دابا ولّيتي ديالي.\nإلا سمعتي الغناء…\nما تمشيش."],
+["سميتك فالليل","كيقولو: إلا سمعتي شي حد كيعيط عليك بسميتك فالليل، ما تجاوبش من المرة الأولى.\n\nمّي عيطات عليا من الكوزينة. نضت نمشي…\n\nومّي شدات يدي من الفراش اللي حدايا وقالت:\nما تمشيش. حتى أنا سمعتها.\n\nواش عمرك سمعتي سميتك فالليل؟"],
+["الطاكسي (الحلقة الطويلة)","شفتها فالمراية… والكرسي اللور كان خاوي.\nحمزة، مول طاكسي فطنجة، كان كيظن أنه شاف كلشي فالليل.\nحتى لهاد الكورسة.\n\nكانت 3 دالليل، الطريق خاوية، والراديو مطفي.\nوفجأة، فالحاشية ديال الطريق… مرا لابسة الأبيض، كتشير بيدها.\n\nوقف. طلعات، وما سلماتش. ريحة الورد عمرات الطاكسي.\nقال ليها: فين غادية الأخت؟\nجاوبات بصوت هادي: دّيني للمقبرة.\n\nشاف فالمراية… كانت كتشوف فيه. ما كتغمضش.\n\nالطريق اللي كيعرفها بحال يدو… ولات طويلة.\nبدات كتغني. غناء خفيف.\nقرا آية الكرسي فقلبو… والغناء حبس.\n\nالمقبرة قدامو. الباب محلول.\nقالت ليه: ما عنديش فلوس. ولكن غادي نخلص.\nنزلات. شاف فالكرسي اللور… منديل أبيض، مبلول، وريحتو ريحة التراب.\n\nواش كنتي غادي توقف ليها؟"]];
+const PRE={"عادي":{reverb:10,echo:0,bass:3,radio:0,rain:0,wind:0,drone:0},"غرفة مظلمة":{reverb:35,echo:0,bass:6,radio:0,rain:0,wind:0,drone:25},"ليلة شتا":{reverb:25,echo:0,bass:5,radio:0,rain:45,wind:0,drone:15},"الكهف":{reverb:70,echo:30,bass:7,radio:0,rain:0,wind:30,drone:35},"راديو قديم":{reverb:10,echo:0,bass:0,radio:80,rain:0,wind:0,drone:0}};
+const $=id=>document.getElementById(id);
+let ctx,stream,src,dest,nodes={},rec,chunks=[],t0=0,tick,raf,scrollY=0,playing=false,lastT=0,takeN=0;
+function warn(m){$('warn').textContent=m;$('warn').style.display=m?'block':'none'}
+if(!navigator.mediaDevices||!window.MediaRecorder)warn('هاد المتصفح ما كيدعمش التسجيل. حل الملف فـ Google Chrome على الحاسوب.');
+function noiseBuf(sec){const b=ctx.createBuffer(2,ctx.sampleRate*sec,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return b}
+function impulse(sec,decay){const b=ctx.createBuffer(2,ctx.sampleRate*sec,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,decay)}return b}
+function loopNoise(){const s=ctx.createBufferSource();s.buffer=noiseBuf(4);s.loop=true;s.start();return s}
+function build(){
+ ctx=new AudioContext();dest=ctx.createMediaStreamDestination();
+ const mix=ctx.createGain(),comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=4;comp.attack.value=.005;comp.release.value=.2;
+ mix.connect(comp);comp.connect(dest);
+ nodes.gain=ctx.createGain();const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=80;
+ nodes.bass=ctx.createBiquadFilter();nodes.bass.type='lowshelf';nodes.bass.frequency.value=200;
+ nodes.radioF=ctx.createBiquadFilter();nodes.radioF.type='bandpass';nodes.radioF.frequency.value=1800;nodes.radioF.Q.value=.9;
+ nodes.dry=ctx.createGain();nodes.wet=ctx.createGain();
+ nodes.gain.connect(hp);hp.connect(nodes.bass);nodes.bass.connect(nodes.dry);nodes.bass.connect(nodes.radioF);nodes.radioF.connect(nodes.wet);
+ nodes.voice=ctx.createGain();nodes.dry.connect(nodes.voice);nodes.wet.connect(nodes.voice);nodes.voice.connect(mix);
+ nodes.verb=ctx.createConvolver();nodes.verb.buffer=impulse(3.5,3);nodes.verbG=ctx.createGain();nodes.voice.connect(nodes.verb);nodes.verb.connect(nodes.verbG);nodes.verbG.connect(mix);
+ nodes.delay=ctx.createDelay(2);nodes.delay.delayTime.value=.38;nodes.fb=ctx.createGain();nodes.echoG=ctx.createGain();
+ nodes.voice.connect(nodes.delay);nodes.delay.connect(nodes.fb);nodes.fb.connect(nodes.delay);nodes.delay.connect(nodes.echoG);nodes.echoG.connect(mix);
+ const rf=ctx.createBiquadFilter();rf.type='highpass';rf.frequency.value=1200;nodes.rain=ctx.createGain();loopNoise().connect(rf);rf.connect(nodes.rain);nodes.rain.connect(mix);
+ const wf=ctx.createBiquadFilter();wf.type='lowpass';wf.frequency.value=500;const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.12;lg.gain.value=300;lfo.connect(lg);lg.connect(wf.frequency);lfo.start();
+ nodes.wind=ctx.createGain();loopNoise().connect(wf);wf.connect(nodes.wind);nodes.wind.connect(mix);
+ nodes.drone=ctx.createGain();const df=ctx.createBiquadFilter();df.type='lowpass';df.frequency.value=260;df.connect(nodes.drone);nodes.drone.connect(mix);
+ [55,55.6,82.4].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=ctx.createGain();g.gain.value=.08;o.connect(g);g.connect(df);o.start()});
+ nodes.an=ctx.createAnalyser();nodes.an.fftSize=1024;comp.connect(nodes.an);
+ nodes.mon=ctx.createGain();nodes.mon.gain.value=0;comp.connect(nodes.mon);nodes.mon.connect(ctx.destination);
+ apply();meter();
+}
+function v(id){return +$(id).value}
+function apply(){
+ if(!ctx)return;const t=ctx.currentTime,s=(n,x)=>n.gain.setTargetAtTime(x,t,.05);
+ s(nodes.gain,v('gain')/100);nodes.bass.gain.setTargetAtTime(v('bass'),t,.05);
+ const r=v('radio')/100;s(nodes.dry,1-r);s(nodes.wet,r*1.6);
+ s(nodes.verbG,v('reverb')/100*1.2);const e=v('echo')/100;s(nodes.echoG,e*.6);s(nodes.fb,e*.45);
+ s(nodes.rain,(v('rain')/100)**2*.12);s(nodes.wind,(v('wind')/100)**2*.5);s(nodes.drone,(v('drone')/100)**2*.6);
+ s(nodes.mon,$('monitor').checked?1:0);
+}
+['reverb','echo','bass','radio','rain','wind','drone','gain'].forEach(id=>$(id).addEventListener('input',()=>{apply();markPreset()}));
+$('monitor').addEventListener('change',apply);
+const pr=$('presets');Object.keys(PRE).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{for(const[id,x]of Object.entries(PRE[k]))$(id).value=x;apply();markPreset(k)};pr.appendChild(b)});
+function markPreset(k){[...pr.children].forEach(b=>b.classList.toggle('act',b.textContent===k))}
+markPreset();
+async function openMic(id){
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:true,autoGainControl:false,channelCount:1}});
+ if(!ctx)build();if(ctx.state==='suspended')await ctx.resume();
+ if(src)src.disconnect();src=ctx.createMediaStreamSource(stream);src.connect(nodes.gain);
+}
+$('enable').onclick=async()=>{
+ try{await openMic();warn('');const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+  $('mic').innerHTML='';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('ميكروفون '+(i+1));$('mic').appendChild(o)});
+  $('rec').disabled=false;$('enable').textContent='✓ الميكروفون خدام';
+ }catch(e){warn('ما قدرتش نوصل للميكروفون. اسمح بالميكروفون فالمتصفح (الأيقونة جنب العنوان) وعاود. '+(e.name||''))}
+};
+$('mic').onchange=e=>openMic(e.target.value).catch(()=>warn('ما قدرتش نبدل الميكروفون.'));
+function meter(){const a=new Float32Array(nodes.an.fftSize);const f=()=>{nodes.an.getFloatTimeDomainData(a);let p=0;for(const x of a)p=Math.max(p,Math.abs(x));$('lvl').style.width=Math.min(100,p*100)+'%';raf=requestAnimationFrame(f)};f()}
+function fmt(s){s=Math.floor(s);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function countdown(){return new Promise(r=>{if(!$('countdown').checked)return r();let n=3;const c=$('count');c.style.display='grid';c.textContent=n;const i=setInterval(()=>{n--;if(n===0){clearInterval(i);c.style.display='none';r()}else c.textContent=n},800)})}
+$('rec').onclick=async()=>{
+ if(rec&&rec.state==='recording'){rec.stop();return}
+ await countdown();if(ctx.state==='suspended')await ctx.resume();
+ chunks=[];rec=new MediaRecorder(dest.stream);rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ rec.onstop=finish;rec.start(250);t0=performance.now();
+ $('rec').classList.add('on');$('recTxt').textContent='وقف';tick=setInterval(()=>$('timer').textContent=fmt((performance.now()-t0)/1000),250);
+ if($('sync').checked)startScroll();
+};
+async function finish(){
+ clearInterval(tick);$('rec').classList.remove('on');$('recTxt').textContent='سجّل';stopScroll();
+ const blob=new Blob(chunks,{type:rec.mimeType});let wav;
+ try{const ab=await ctx.decodeAudioData(await blob.arrayBuffer());wav=toWav(ab)}catch(e){wav=null}
+ addTake(wav||blob,wav?'wav':'webm',(performance.now()-t0)/1000);
+}
+function toWav(ab){
+ const ch=Math.min(2,ab.numberOfChannels),n=ab.length,sr=ab.sampleRate,buf=new ArrayBuffer(44+n*ch*2),d=new DataView(buf);
+ const w=(o,s)=>[...s].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');d.setUint32(4,36+n*ch*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,ch,true);
+ d.setUint32(24,sr,true);d.setUint32(28,sr*ch*2,true);d.setUint16(32,ch*2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*ch*2,true);
+ const cs=[...Array(ch)].map((_,c)=>ab.getChannelData(c));let o=44;
+ for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,cs[c][i]));d.setInt16(o,s<0?s*0x8000:s*0x7fff,true);o+=2}
+ return new Blob([buf],{type:'audio/wav'});
+}
+function addTake(blob,ext,sec){
+ const ul=$('takes');if(!takeN)ul.innerHTML='';takeN++;
+ const url=URL.createObjectURL(blob),li=document.createElement('li'),name=($('story').selectedOptions[0]?.textContent||'حكاية')+' - '+takeN;
+ const t=document.createElement('strong');t.textContent=name+' ('+fmt(sec)+')';
+ const au=document.createElement('audio');au.controls=true;au.src=url;
+ const a=document.createElement('a');a.href=url;a.download=name.replace(/[\\/:*?"<>|]/g,'')+'.'+ext;a.textContent='⬇ تحميل '+ext.toUpperCase();
+ const x=document.createElement('button');x.textContent='حذف';x.onclick=()=>{URL.revokeObjectURL(url);li.remove()};
+ li.append(t,au,a,x);ul.prepend(li);
+}
+const sel=$('story');STORIES.forEach(([n],i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;sel.appendChild(o)});
+function load(){$('edit').value=STORIES[sel.value][1];$('ptext').textContent=$('edit').value;resetScroll()}
+sel.onchange=load;$('edit').oninput=()=>$('ptext').textContent=$('edit').value;
+function resetScroll(){scrollY=0;$('ptext').style.transform='translateY(0)'}
+function step(ts){if(!playing)return;if(lastT)scrollY+=(ts-lastT)/1000*v('speed');lastT=ts;
+ const max=$('ptext').scrollHeight-$('prompter').clientHeight;if(scrollY>=max){scrollY=max;stopScroll()}
+ $('ptext').style.transform='translateY('+(-scrollY)+'px)';requestAnimationFrame(step)}
+function startScroll(){playing=true;lastT=0;$('play').textContent='⏸ وقف';requestAnimationFrame(step)}
+function stopScroll(){playing=false;$('play').textContent='▶ ابدأ'}
+$('play').onclick=()=>playing?stopScroll():startScroll();$('reset').onclick=()=>{stopScroll();resetScroll()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.code==='Space'){e.preventDefault();$('play').click()}});
+load();
+}
+</script>
+</body>
+</html>
