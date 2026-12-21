@@ -12,8 +12,8 @@ export const BUILTIN_PROVIDERS = {
     name: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     models: [
-      { id: 'llama-3.3-70b-versatile', type: 'chat', tier: 3, aliases: ['llama-3.3-70b'], limits: { rpm: 30, rpd: 1000, tpm: 12000, tpd: 100000 } },
-      { id: 'llama-3.1-8b-instant', type: 'chat', tier: 1, aliases: ['llama-3.1-8b'], limits: { rpm: 30, rpd: 14400, tpm: 6000, tpd: 500000 } },
+      { id: 'openai/gpt-oss-120b', type: 'chat', tier: 3, aliases: ['llama-3.3-70b', 'gpt-oss-120b'], limits: { rpm: 30, rpd: 1000, tpm: 12000, tpd: 100000 } },
+      { id: 'openai/gpt-oss-20b', type: 'chat', tier: 1, aliases: ['llama-3.1-8b', 'gpt-oss-20b'], limits: { rpm: 30, rpd: 14400, tpm: 6000, tpd: 500000 } },
     ],
   },
   cerebras: {
