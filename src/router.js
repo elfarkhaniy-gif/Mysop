@@ -50,7 +50,7 @@ export class Router {
 
     const slash = name.indexOf('/');
     const pid = slash > 0 ? name.slice(0, slash) : null;
-    if (pid && providers[pid]) {
+    if (pid && Object.hasOwn(providers, pid)) {
       // Explicit "provider/model-id" — use exactly that, even if not in the catalog.
       const id = name.slice(slash + 1);
       const p = providers[pid];
@@ -139,6 +139,7 @@ export class Router {
           throw new RouterError(499, 'Client closed the request', attempts);
         }
         const timedOut = ctrl.signal.aborted;
+        handle.setTokens(0); // nothing was served
         this.usage.cooldown(c.keyId, c.model.id, 30_000, 'network error');
         attempts.push({ provider: c.provider, model: c.model.id, error: timedOut ? 'timeout' : err.message });
         continue;
@@ -151,6 +152,7 @@ export class Router {
       const text = await res.text().catch(() => '');
       attempts.push({ provider: c.provider, model: c.model.id, status, error: text.slice(0, 300) });
       lastUpstream = { status, text, contentType: res.headers.get('content-type') };
+      handle.setTokens(0); // the provider served nothing; keep the request, drop the token estimate
 
       if (status === 429) {
         this.usage.cooldown(c.keyId, c.model.id, retryAfterMs(res) ?? 60_000, 'rate limited by provider');
@@ -162,7 +164,6 @@ export class Router {
         this.usage.cooldown(c.keyId, c.model.id, 30_000, `provider error ${status}`);
       } else if (!RETRYABLE_CLIENT.has(status)) {
         // 400/413/422…: the request itself is likely bad; don't burn other quotas on it.
-        handle.setTokens(0);
         throw Object.assign(new RouterError(status, 'Upstream rejected the request', attempts), { upstream: lastUpstream });
       }
     }

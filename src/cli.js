@@ -29,7 +29,7 @@ try {
 
   if (cmd === 'keys' && sub === 'add') {
     const [provider, label = ''] = rest;
-    if (!providers[provider]) throw new Error(`Unknown provider "${provider}". Known: ${Object.keys(providers).join(', ')}`);
+    if (!Object.hasOwn(providers, provider)) throw new Error(`Unknown provider "${provider}". Known: ${Object.keys(providers).join(', ')}`);
     const apiKey = await readStdin();
     if (!apiKey) throw new Error('No key read from stdin.');
     console.log(store.addKey({ provider, apiKey, label }));
