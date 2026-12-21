@@ -28,8 +28,8 @@ export const BUILTIN_PROVIDERS = {
     name: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     models: [
-      { id: 'gemini-2.5-flash', type: 'chat', tier: 4, aliases: ['gemini-flash'], limits: { rpm: 10, rpd: 250, tpm: 250000 } },
-      { id: 'gemini-2.5-flash-lite', type: 'chat', tier: 2, aliases: ['gemini-flash-lite'], limits: { rpm: 15, rpd: 1000, tpm: 250000 } },
+      { id: 'gemini-3.5-flash', type: 'chat', tier: 4, aliases: ['gemini-flash'], limits: { rpm: 10, rpd: 250, tpm: 250000 } },
+      { id: 'gemini-3.5-flash-lite', type: 'chat', tier: 2, aliases: ['gemini-flash-lite'], limits: { rpm: 15, rpd: 1000, tpm: 250000 } },
       { id: 'gemini-embedding-001', type: 'embedding', tier: 3, aliases: ['embedding'], limits: { rpm: 100, rpd: 1000 } },
     ],
   },
