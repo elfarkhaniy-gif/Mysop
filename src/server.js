@@ -11,7 +11,7 @@ const TYPE_BY_PATH = {
   '/v1/audio/speech': 'tts',
 };
 
-export function createApp({ store, clientKeys = [], adminToken = '', fetchImpl, maxAttempts, timeoutMs, log = console }) {
+export function createApp({ store, clientKeys = [], adminToken = '', fetchImpl, maxAttempts, timeoutMs = 120_000, log = console }) {
   const usage = new UsageTracker(store);
   const router = new Router({ store, usage, fetchImpl, maxAttempts, timeoutMs });
 
@@ -24,6 +24,11 @@ export function createApp({ store, clientKeys = [], adminToken = '', fetchImpl, 
       if (url.pathname === '/health') return json(res, 200, { ok: true });
 
       if (url.pathname.startsWith('/v1/')) {
+        // Without client keys, /v1 is open, so don't let other websites open in
+        // the user's browser spend the provider quotas.
+        if (!clientKeys.length && !isLocalOrigin(req.headers.origin)) {
+          return oaiError(res, 403, 'Cross-origin requests need FREELLM_API_KEYS to be set', 'forbidden_origin');
+        }
         if (clientKeys.length && !clientKeys.some((k) => safeEq(bearer(req), k))) {
           return oaiError(res, 401, 'Invalid API key', 'invalid_api_key');
         }
@@ -31,7 +36,7 @@ export function createApp({ store, clientKeys = [], adminToken = '', fetchImpl, 
           return json(res, 200, listModels(router, url.searchParams.get('all') === '1'));
         }
         const type = TYPE_BY_PATH[url.pathname];
-        if (req.method === 'POST' && type) return await proxy(req, res, router, type, log);
+        if (req.method === 'POST' && type) return await proxy(req, res, router, type, log, timeoutMs);
         return oaiError(res, 404, `No route ${req.method} ${url.pathname}`, 'not_found');
       }
 
@@ -66,7 +71,7 @@ export function createApp({ store, clientKeys = [], adminToken = '', fetchImpl, 
 
 // ---------- /v1 proxy ----------
 
-async function proxy(req, res, router, type, log) {
+async function proxy(req, res, router, type, log, timeoutMs = 120_000) {
   const body = await readJson(req);
   // Abort the upstream call (and stop spending quota) if the client goes away.
   const clientGone = new AbortController();
@@ -111,7 +116,8 @@ async function proxy(req, res, router, type, log) {
     return;
   }
 
-  const raw = Buffer.from(await up.arrayBuffer());
+  // The router's timeout only covers the headers; also bound the wait for the body.
+  const raw = Buffer.from(await withTimeout(up.arrayBuffer(), timeoutMs, () => up.body?.cancel().catch(() => {})));
   if (headers['content-type'].includes('json')) {
     const parsed = safeParse(raw.toString('utf8'));
     const total = parsed?.usage?.total_tokens ?? parsed?.usage?.prompt_tokens;
@@ -147,7 +153,7 @@ async function admin(req, res, url, store, router, usage) {
     if (m === 'POST' && !id) {
       const b = await readJson(req);
       if (typeof b.key !== 'string' || !b.key.trim()) return json(res, 400, { error: '"key" (string) is required' });
-      if (!router.providers()[b.provider]) return json(res, 400, { error: `Unknown provider "${b.provider}"` });
+      if (!Object.hasOwn(router.providers(), b.provider)) return json(res, 400, { error: `Unknown provider "${b.provider}"` });
       return json(res, 201, store.addKey({ provider: b.provider, apiKey: b.key.trim(), label: String(b.label ?? '') }));
     }
     if (m === 'PATCH' && id) {
@@ -167,7 +173,7 @@ async function admin(req, res, url, store, router, usage) {
     }
     if ((m === 'PUT' || m === 'POST') && id) {
       const b = await readJson(req);
-      if (!/^[a-z0-9_-]+$/i.test(id)) return json(res, 400, { error: 'Provider id must be alphanumeric/-/_' });
+      if (!/^[a-z0-9_-]+$/i.test(id) || id in Object.prototype) return json(res, 400, { error: 'Provider id must be alphanumeric/-/_' });
       if (typeof b.baseUrl !== 'string' || !/^https?:\/\//.test(b.baseUrl)) return json(res, 400, { error: 'baseUrl must be an http(s) URL' });
       if (b.models != null && !Array.isArray(b.models)) return json(res, 400, { error: '"models" must be an array' });
       const models = (b.models ?? []).map((x) => ({
@@ -201,8 +207,8 @@ async function admin(req, res, url, store, router, usage) {
 // ---------- helpers ----------
 
 function bearer(req) {
-  const h = req.headers.authorization ?? '';
-  return h.startsWith('Bearer ') ? h.slice(7).trim() : (req.headers['x-api-key'] ?? '');
+  const m = (req.headers.authorization ?? '').match(/^bearer\s+(.+)$/i);
+  return m ? m[1].trim() : (req.headers['x-api-key'] ?? '');
 }
 
 function safeEq(a, b) {
@@ -219,11 +225,38 @@ async function readJson(req) {
     if (size > MAX_BODY) throw Object.assign(new Error('Request body too large'), { status: 413 });
     chunks.push(c);
   }
+  let body;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
   } catch {
     throw Object.assign(new Error('Body must be valid JSON'), { status: 400 });
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw Object.assign(new Error('Request body must be a JSON object'), { status: 400 });
+  }
+  return body;
+}
+
+/** True for requests without an Origin header (curl, SDKs) or from localhost pages. */
+function isLocalOrigin(origin) {
+  if (!origin) return true;
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
+function withTimeout(promise, ms, onTimeout) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      onTimeout?.();
+      reject(Object.assign(new Error('Upstream timed out while sending the response'), { status: 504 }));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 function safeParse(s) {

@@ -89,7 +89,7 @@ echo "ollama" | npm run -s cli -- keys add ollama
 |---|---|---|
 | `FREELLM_MASTER_KEY` | (required) | Encrypts the stored keys. If you lose it, the stored keys can't be decrypted. |
 | `FREELLM_ADMIN_TOKEN` | empty | `/admin` is disabled while this is unset |
-| `FREELLM_API_KEYS` | empty | Comma-separated client keys. If empty, `/v1` is open to anyone who can reach the port. |
+| `FREELLM_API_KEYS` | empty | Comma-separated client keys. If empty, `/v1` is open to anyone who can reach the port, except requests from web pages on other origins, which get 403. |
 | `HOST` / `PORT` | `127.0.0.1` / `8787` | |
 | `FREELLM_DATA_FILE` | `./data/store.json` | Encrypted keys, custom providers, usage windows |
 | `FREELLM_MAX_ATTEMPTS` | `5` | Most providers tried per request |

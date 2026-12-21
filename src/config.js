@@ -6,7 +6,7 @@ export function loadEnv(path = '.env') {
   for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/i);
     if (!m || line.trim().startsWith('#')) continue;
-    const v = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    const v = m[2].trim().replace(/^(['"])(.*)\1$/, '$2');
     if (process.env[m[1]] === undefined) process.env[m[1]] = v;
   }
 }
