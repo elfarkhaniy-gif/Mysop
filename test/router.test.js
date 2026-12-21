@@ -13,7 +13,7 @@ before(async () => {
     let body = '';
     for await (const c of req) body += c;
     const parsed = JSON.parse(body || '{}');
-    hits.push({ path: req.url, auth: req.headers.authorization, model: parsed.model });
+    hits.push({ path: req.url, auth: req.headers.authorization, model: parsed.model, streamOptions: parsed.stream_options });
     if (req.url.startsWith('/busy')) {
       res.writeHead(429, { 'retry-after': '120', 'content-type': 'application/json' });
       return res.end('{"error":"slow down"}');
@@ -21,6 +21,10 @@ before(async () => {
     if (req.url.startsWith('/bad')) {
       res.writeHead(400, { 'content-type': 'application/json' });
       return res.end('{"error":{"message":"bad param"}}');
+    }
+    if (req.url.startsWith('/picky') && parsed.stream_options) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      return res.end('{"error":{"message":"unknown parameter: stream_options"}}');
     }
     if (parsed.stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -42,6 +46,7 @@ before(async () => {
   store.setProvider('busy', { baseUrl: `${upstreamUrl}/busy`, models: [m('big', 5)] });
   store.setProvider('good', { baseUrl: `${upstreamUrl}/good`, models: [m('small', 1, { rpm: 2 })] });
   store.setProvider('bad', { baseUrl: `${upstreamUrl}/bad`, models: [m('strict', 3)] });
+  store.setProvider('picky', { baseUrl: `${upstreamUrl}/picky`, models: [{ id: 'picky-model', type: 'chat', tier: 4 }] });
   store.addKey({ provider: 'busy', apiKey: 'sk-busy-secret' });
   store.addKey({ provider: 'good', apiKey: 'sk-good-secret' });
 
@@ -101,6 +106,22 @@ test('400 from upstream is returned without trying other providers', async () =>
   app.store.addKey({ provider: 'bad', apiKey: 'sk-bad-secret' });
   hits.length = 0;
   const r = await chat({ model: 'strict' });
+  assert.equal(r.status, 400);
+  assert.equal(hits.length, 1);
+});
+
+test('a provider that rejects stream_options is retried without it', async () => {
+  app.store.addKey({ provider: 'picky', apiKey: 'sk-picky-secret' });
+  hits.length = 0;
+  const r = await chat({ model: 'picky/picky-model', stream: true });
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /\[DONE\]/);
+  assert.deepEqual(hits.map((h) => h.streamOptions?.include_usage), [true, undefined]);
+});
+
+test('stream_options sent by the client is not retried when rejected', async () => {
+  hits.length = 0;
+  const r = await chat({ model: 'picky/picky-model', stream: true, stream_options: { include_usage: true } });
   assert.equal(r.status, 400);
   assert.equal(hits.length, 1);
 });

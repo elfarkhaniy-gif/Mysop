@@ -114,37 +114,50 @@ export class Router {
     for (const c of candidates.slice(0, this.maxAttempts)) {
       const handle = this.usage.record(c.keyId, c.model.id, est);
       const payload = { ...body, model: c.model.id };
+      const addedStreamOptions = payload.stream && type === 'chat' && body.stream_options == null;
       if (payload.stream && type === 'chat') payload.stream_options ??= { include_usage: true };
-      // The timeout covers waiting for response headers only, so long streams
-      // aren't cut off; the client's signal aborts the upstream call at any time.
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), this.timeoutMs);
-      const upstreamSignal = signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal;
+      // Some OpenAI-compatible providers reject stream_options with 400/422, and
+      // a 4xx normally ends failover. Retry once on the same key without it.
+      const payloads = addedStreamOptions ? [payload, { ...payload, stream_options: undefined }] : [payload];
+
       let res;
-      try {
-        res = await this.fetch(c.baseUrl.replace(/\/$/, '') + ENDPOINTS[type], {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${this.store.secret(c.keyId)}`,
-            ...c.headers,
-          },
-          body: JSON.stringify(payload),
-          signal: upstreamSignal,
-        });
-      } catch (err) {
-        clearTimeout(timer);
-        if (signal?.aborted) {
-          handle.setTokens(0);
-          throw new RouterError(499, 'Client closed the request', attempts);
+      let failed = false;
+      for (const [i, pl] of payloads.entries()) {
+        // The timeout covers waiting for response headers only, so long streams
+        // aren't cut off; the client's signal aborts the upstream call at any time.
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), this.timeoutMs);
+        const upstreamSignal = signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal;
+        try {
+          res = await this.fetch(c.baseUrl.replace(/\/$/, '') + ENDPOINTS[type], {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${this.store.secret(c.keyId)}`,
+              ...c.headers,
+            },
+            body: JSON.stringify(pl),
+            signal: upstreamSignal,
+          });
+        } catch (err) {
+          clearTimeout(timer);
+          if (signal?.aborted) {
+            handle.setTokens(0);
+            throw new RouterError(499, 'Client closed the request', attempts);
+          }
+          const timedOut = ctrl.signal.aborted;
+          handle.setTokens(0); // nothing was served
+          this.usage.cooldown(c.keyId, c.model.id, 30_000, 'network error');
+          attempts.push({ provider: c.provider, model: c.model.id, error: timedOut ? 'timeout' : err.message });
+          failed = true;
+          break;
         }
-        const timedOut = ctrl.signal.aborted;
-        handle.setTokens(0); // nothing was served
-        this.usage.cooldown(c.keyId, c.model.id, 30_000, 'network error');
-        attempts.push({ provider: c.provider, model: c.model.id, error: timedOut ? 'timeout' : err.message });
-        continue;
+        clearTimeout(timer);
+        const rejectedParam = res.status === 400 || res.status === 422;
+        if (res.ok || !rejectedParam || i === payloads.length - 1) break;
+        res.body?.cancel().catch(() => {}); // release the rejected body before retrying
       }
-      clearTimeout(timer);
+      if (failed) continue;
 
       if (res.ok) return { res, candidate: c, usageHandle: handle, attempts };
 
