@@ -17,6 +17,8 @@ Built-in providers: Groq, Cerebras, Google Gemini, Mistral, OpenRouter (`:free` 
 
 Easiest: run `install.bat` (Windows) or `./install.sh` (Mac/Linux), then `start.bat` / `./start.sh`. The installer creates `.env` with random secrets and offers to add your first provider key. An Arabic guide is in [INSTALL_AR.md](INSTALL_AR.md).
 
+To keep it running in the background on Windows: double-click `start-hidden.vbs` (no console window; output goes to `data/server.log`), and to start it at every logon run once `powershell -ExecutionPolicy Bypass -File scripts\register-task.ps1`.
+
 Manual setup:
 
 ```bash
