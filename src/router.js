@@ -169,6 +169,9 @@ export class Router {
 
       if (status === 429) {
         this.usage.cooldown(c.keyId, c.model.id, retryAfterMs(res) ?? 60_000, 'rate limited by provider');
+      } else if (status === 402) {
+        // Out of credit on this provider only; others (or its free models) can still serve.
+        this.usage.cooldown(c.keyId, c.model.id, 600_000, 'provider account out of credit (402)');
       } else if (status === 401 || status === 403) {
         this.usage.cooldown(c.keyId, '*', 3_600_000, `auth failed (${status})`);
       } else if (status === 404) {

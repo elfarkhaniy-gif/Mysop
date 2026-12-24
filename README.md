@@ -3,7 +3,7 @@
 One OpenAI-compatible `/v1` endpoint in front of many free-tier LLM providers.
 
 - **Router**: picks the best available model for each request (`model: "auto"`, an alias such as `llama-3.3-70b`, or an exact `provider/model-id`).
-- **Failover**: if a provider rate-limits (429), rejects a key (401/403), drops a model (404), times out or errors (5xx), the request moves to the next provider. That key/model then cools down for a while; on a 429 the cooldown follows the provider's `Retry-After` header.
+- **Failover**: if a provider rate-limits (429), rejects a key (401/403), is out of credit (402), drops a model (404), times out or errors (5xx), the request moves to the next provider. That key/model then cools down for a while; on a 429 the cooldown follows the provider's `Retry-After` header.
 - **Per-key usage tracking**: counts requests and tokens per key over sliding windows of 1 minute and 24 hours, checked against each free tier's rpm/rpd/tpm/tpd. A key is skipped *before* it hits a cap, and load spreads across keys and providers.
 - **Encrypted key storage**: provider keys are encrypted with AES-256-GCM, using a key derived (scrypt) from `FREELLM_MASTER_KEY`. The store file is written with mode `0600`.
 - **Custom endpoints**: register any OpenAI-compatible chat, embedding, image or text-to-speech endpoint at runtime.
