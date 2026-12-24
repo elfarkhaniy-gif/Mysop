@@ -141,3 +141,26 @@ test('admin API needs the admin token and reports usage', async () => {
   assert.equal(busy.models.big.cooldown.reason, 'rate limited by provider');
   assert.ok(!JSON.stringify(data).includes('sk-'));
 });
+
+test('a provider out of credit (402) cools down and the next one serves', async () => {
+  const store = new Store({ file: null, masterKey: 'test-master-key-123' });
+  const model = (tier) => [{ id: 'm', type: 'chat', tier }];
+  store.setProvider('broke', { baseUrl: 'http://broke/v1', models: model(9) });
+  store.setProvider('free', { baseUrl: 'http://free/v1', models: model(1) });
+  for (const p of ['broke', 'free']) store.addKey({ provider: p, apiKey: `sk-${p}` });
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(new URL(url).hostname);
+    return url.includes('broke')
+      ? new Response('{"error":{"message":"Insufficient credits"}}', { status: 402 })
+      : new Response('{"choices":[]}', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { router } = createApp({ store, fetchImpl, log: {} });
+  const body = { messages: [{ role: 'user', content: 'hi' }] };
+
+  const first = await router.dispatch('chat', body);
+  assert.equal(first.candidate.provider, 'free');
+  assert.equal(first.attempts[0].status, 402);
+  await router.dispatch('chat', body);
+  assert.deepEqual(calls, ['broke', 'free', 'free']); // second request skips the empty account
+});
